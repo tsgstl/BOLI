@@ -1,0 +1,81 @@
+{
+  "name": "boli",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BOLI — 视频 + 歌词智能拆解平台",
+  "author": "BOLI Team",
+  "license": "MIT",
+  "main": "electron/main.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n vite,electron -c cyan,magenta \"pnpm dev:web\" \"pnpm dev:shell\"",
+    "dev:web": "vite",
+    "dev:shell": "wait-on tcp:5173 && electron .",
+    "dev:sidecar": "node sidecar/index.js",
+    "build:web": "tsc --noEmit && vite build",
+    "build": "pnpm build:web && electron-builder",
+    "pack": "pnpm build:web && electron-builder --dir",
+    "type-check": "tsc --noEmit",
+    "sidecar": "node sidecar/index.js"
+  },
+  "keywords": [
+    "electron",
+    "video-analysis",
+    "lyrics-alignment",
+    "douyin",
+    "comfyui"
+  ],
+  "dependencies": {
+    "axios": "^1.7.9",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.17",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.boli.desktop",
+    "productName": "BOLI",
+    "directories": {
+      "output": "release",
+      "buildResources": "public"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "sidecar/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "sidecar",
+        "to": "sidecar"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "BOLI"
+    }
+  }
+}

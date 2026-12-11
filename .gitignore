@@ -1,0 +1,39 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+dist-electron/
+release/
+out/
+*.tsbuildinfo
+
+# downloads & temp
+downloads/
+temp/
+*.mp4
+*.wav
+*.mp3
+*.m4a
+_*.log
+
+# env & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# editor / os
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# logs
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+*.log
