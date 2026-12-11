@@ -28,7 +28,11 @@ export class AnalysisService {
     // 2. 下载
     onStage('downloading');
     const fileName = `${safeFileName(videoInfo.title || videoInfo.videoId)}.mp4`;
-    const videoPath = await videoService.downloadToTemp(videoInfo.playUrl, fileName);
+    const dl = await videoService.downloadToTemp(videoInfo.playUrl, fileName);
+    const videoPath = dl.path;
+    if (!videoInfo.duration && dl.duration) {
+      videoInfo.duration = dl.duration;
+    }
 
     // 3. 分离音轨
     onStage('extracting-audio');

@@ -208,6 +208,56 @@ async function proxyToModel(route, payload) {
   return resp.json();
 }
 
+/* ---------------------------- 媒体处理 ---------------------------- */
+
+const { spawn } = require('child_process');
+
+/** 跑子进程，返回 stdout；失败抛 stderr */
+function run(cmd, args, timeoutMs = 300000) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(cmd, args, { windowsHide: true });
+    let out = '';
+    let err = '';
+
+    const timer = setTimeout(() => {
+      p.kill();
+      reject(new Error(`${cmd} 超时 ${timeoutMs}ms`));
+    }, timeoutMs);
+
+    p.stdout.on('data', (d) => (out += d.toString()));
+    p.stderr.on('data', (d) => (err += d.toString()));
+
+    p.on('error', (e) => {
+      clearTimeout(timer);
+      reject(new Error(`无法执行 ${cmd}：${e.message}。请安装 ffmpeg 并加入 PATH`));
+    });
+
+    p.on('close', (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve(out);
+      else reject(new Error(`${cmd} 退出码 ${code}\n${err.slice(-800)}`));
+    });
+  });
+}
+
+/** ffprobe 读时长（秒） */
+async function probeDuration(filePath) {
+  const out = await run(
+    'ffprobe',
+    [
+      '-v',
+      'error',
+      '-show_entries',
+      'format=duration',
+      '-of',
+      'default=noprint_wrappers=1:nokey=1',
+      filePath
+    ],
+    30000
+  );
+  return parseFloat(out.trim()) || 0;
+}
+
 /* ---------------------------- 路由 ---------------------------- */
 
 const server = http.createServer(async (req, res) => {
@@ -258,9 +308,15 @@ const server = http.createServer(async (req, res) => {
       stream.pipe(writer);
 
       return new Promise((resolve) => {
-        writer.on('finish', () => {
+        writer.on('finish', async () => {
           const size = fs.statSync(outPath).size;
-          json(res, 200, { path: outPath, size });
+          let duration = 0;
+          try {
+            duration = await probeDuration(outPath);
+          } catch {
+            /* ffprobe 缺失不影响主流程 */
+          }
+          json(res, 200, { path: outPath, size, duration });
           resolve();
         });
         writer.on('error', (e) => {
@@ -272,6 +328,44 @@ const server = http.createServer(async (req, res) => {
           resolve();
         });
       });
+    }
+
+    if (pathname === '/api/video/extract-audio' && method === 'POST') {
+      const body = await readBody(req);
+      if (!body.videoPath) return json(res, 400, { error: 'missing videoPath' });
+      if (!fs.existsSync(body.videoPath)) {
+        return json(res, 400, { error: 'video file not found' });
+      }
+
+      const audioPath = body.videoPath.replace(/\.(mp4|mov|mkv|webm|flv)$/i, '.wav');
+      await run('ffmpeg', [
+        '-y',
+        '-i',
+        body.videoPath,
+        '-vn',
+        '-ac',
+        '1',
+        '-ar',
+        '16000',
+        '-c:a',
+        'pcm_s16le',
+        audioPath
+      ]);
+
+      if (!fs.existsSync(audioPath)) {
+        return json(res, 500, { error: 'ffmpeg 未产出 wav' });
+      }
+      return json(res, 200, {
+        audioPath,
+        size: fs.statSync(audioPath).size
+      });
+    }
+
+    if (pathname === '/api/video/probe' && method === 'POST') {
+      const body = await readBody(req);
+      if (!body.videoPath) return json(res, 400, { error: 'missing videoPath' });
+      const duration = await probeDuration(body.videoPath);
+      return json(res, 200, { duration });
     }
 
     if (pathname.startsWith('/api/audio/') && method === 'POST') {

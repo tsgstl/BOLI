@@ -44,6 +44,9 @@
     "vite": "^6.0.5",
     "wait-on": "^8.0.1"
   },
+  "pnpm": {
+    "onlyBuiltDependencies": ["electron", "esbuild"]
+  },
   "build": {
     "appId": "com.boli.desktop",
     "productName": "BOLI",
